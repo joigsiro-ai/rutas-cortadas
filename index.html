@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="es-UY">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Rutas cortadas en Uruguay</title>
+<meta name="description" content="Rutas nacionales cortadas ahora, en una versión pensada para el celular. Datos públicos de SINAE y Policía Nacional de Tránsito.">
+<meta name="theme-color" content="#ffc400">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23ffc400'/%3E%3Cpath d='M6 13h20v6H6z' fill='%23161616'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css" integrity="sha384-c6Rcwz4e4CITMbu/NBmnNS8yN2sC3cUElMEMfP3vqqKFp7GOYaaBBCqmaWBjmkjb" crossorigin="anonymous">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#151515);--soft:light-dark(#f2f2ef,#242424);--ink:light-dark(#161616,#f4f4f2);--mute:light-dark(#595959,#b4b4b0);--line:light-dark(#d9d9d4,#3a3a3a);--link:light-dark(#0b57a4,#8cc4ff);--sign:#ffc400;--red:#c8102e}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+button,input,select{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--link);outline-offset:2px}
+header{background:var(--sign);color:#161616;padding:14px 16px;display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:center}
+#total{font-size:52px;font-weight:800;line-height:1;font-variant-numeric:tabular-nums}
+h1{font-size:20px;line-height:1.15;margin:0}
+#estado{margin:3px 0 0;font-size:14px}
+#recargar{width:48px;height:48px;border:2px solid #161616;border-radius:50%;background:none;cursor:pointer;display:grid;place-items:center}
+#recargar[aria-busy=true] svg{animation:g 1s linear infinite}
+@keyframes g{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){#recargar svg{animation:none!important}}
+#aviso{background:var(--red);color:#fff;padding:12px 16px;font-weight:600}
+#mapa{height:38vh;min-height:230px;background:var(--soft);z-index:0}
+.pin{background:var(--red);color:#fff;border:2px solid #fff;border-radius:8px;font:800 14px/1 system-ui,sans-serif;display:grid;place-items:center;box-shadow:0 1px 5px #0008}
+.pin.sel{background:#161616;border-color:var(--sign)}
+.filtros{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:12px 16px}
+.filtros input,.filtros select,.filtros button{height:46px;border:1px solid var(--line);border-radius:8px;background:var(--bg);padding:0 12px;width:100%}
+.filtros button{grid-column:1/-1;font-weight:600;cursor:pointer;background:var(--soft)}
+.filtros button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+#msg{padding:0 16px;margin:0 0 8px;color:var(--mute);font-size:15px}
+ul{list-style:none;margin:0;padding:0}
+#lista li{border-top:1px solid var(--line);padding:14px 16px;display:grid;grid-template-columns:58px 1fr;gap:4px 14px}
+#lista li.sel{background:var(--soft)}
+.escudo{background:var(--red);color:#fff;border-radius:8px;height:58px;display:grid;place-items:center;font-size:25px;font-weight:800;font-variant-numeric:tabular-nums}
+h2{font-size:18px;line-height:1.25;margin:0;overflow-wrap:anywhere}
+.det{margin:2px 0 0;overflow-wrap:anywhere}
+.cuando{margin:2px 0 0;color:var(--mute);font-size:14px}
+.acc{grid-column:2;display:flex;flex-wrap:wrap;gap:0 14px}
+.acc a,.acc button{min-height:44px;display:inline-flex;align-items:center;background:none;border:0;padding:0;color:var(--link);font-weight:600;font-size:15px;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+details{border-top:1px solid var(--line);padding:0 16px}
+summary{padding:14px 0;font-weight:600;cursor:pointer}
+#reab li{padding:8px 0;border-top:1px solid var(--line);font-size:15px}
+#reab li:last-child{margin-bottom:12px}
+footer{border-top:1px solid var(--line);padding:16px;font-size:14px;color:var(--mute)}
+footer p{margin:0 0 8px}footer a{color:var(--link)}
+@media(min-width:800px){
+ body{height:100vh;display:grid;grid-template:auto auto 1fr/400px 1fr}
+ header,#aviso{grid-column:1/-1}
+ #mapa{grid-area:3/2;height:auto}
+ main{grid-area:3/1;overflow-y:auto}
+}
+</style>
+</head>
+<body>
+<header>
+  <div id="total" aria-hidden="true">–</div>
+  <div><h1 id="titulo">Rutas cortadas en Uruguay</h1><p id="estado" role="status">Consultando datos, puede demorar…</p></div>
+  <button id="recargar" aria-label="Actualizar"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 6.3M20 4v7h-7"/></svg></button>
+</header>
+<div id="aviso" role="alert" hidden></div>
+<div id="mapa" aria-label="Mapa de cortes"></div>
+<main>
+  <div class="filtros">
+    <input id="buscar" type="search" placeholder="Ruta o lugar" aria-label="Buscar por ruta o lugar" autocomplete="off">
+    <select id="depto" aria-label="Departamento"><option value="">Todo el país</option></select>
+    <button id="cerca" aria-pressed="false">Ordenar por cercanía a mí</button>
+  </div>
+  <p id="msg" role="status"></p>
+  <ul id="lista"></ul>
+  <details id="cajaReab" hidden><summary>Reabiertas en las últimas 72 horas</summary><ul id="reab"></ul></details>
+  <footer>
+    <p>Versión no oficial para celular. Los datos se leen en vivo del <a href="https://www.gub.uy/sistema-nacional-emergencias/pagina-embebida/visualizador-rutas-nacionales-cortadas">visualizador oficial</a> de SINAE y Policía Nacional de Tránsito.</p>
+    <p>Puede haber cortes todavía no informados. No cruces una ruta con agua. Emergencias: <a href="tel:911">911</a>.</p>
+  </footer>
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js" integrity="sha384-NElt3Op+9NBMCYaef5HxeJmU4Xeard/Lku8ek6hoPTvYkQPh3zLIrJP7KiRocsxO" crossorigin="anonymous"></script>
+<script>
+{
+const CAPA = 'https://lastmile.presidencia.gub.uy/arcgis/rest/services/SINAE/SINAE_4Dashboards_PNT/MapServer/0/query';
+const CADA = 5 * 60e3;
+const $ = id => document.getElementById(id);
+const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
+const plano = s => (s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+const fecha = (ms, op) => new Date(ms).toLocaleString('es-UY', { timeZone: 'America/Montevideo', hour: '2-digit', minute: '2-digit', hour12: false, ...op });
+
+let cortes = [], ultima = 0, yo = null, elegido = null, cargando = false;
+
+/* ---------- datos ---------- */
+async function consultar(params) {
+  const q = new URLSearchParams({ outFields: '*', outSR: '4326', f: 'json', ...params });
+  const r = await fetch(CAPA + '?' + q, { cache: 'no-store', signal: AbortSignal.timeout(45000) });
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+  const j = await r.json();
+  // ArcGIS informa errores con HTTP 200: nunca confundirlos con "no hay cortes"
+  if (j.error || !Array.isArray(j.features)) throw new Error(j.error?.message || 'Respuesta inesperada');
+  return j.features.map(normalizar);
+}
+
+// La ruta se carga a mano: "21", "RUTA21", "ruta 14 Km", "bypass ruta 11", "Punte Ing. Capurro"
+function normalizar({ attributes: a, geometry: g }) {
+  const cruda = (a.ruta || '').trim();
+  const m = cruda.match(/^(?:ruta)?\s*(\d+)\s*(?:km\.?)?$/i);
+  const ok = g && g.y < -29 && g.y > -36 && g.x < -52 && g.x > -60; // hay puntos cargados en 0,0
+  const tipo = a.tipocortedescripcion === 'Otros' ? '' : a.tipocortedescripcion;
+  return {
+    id: a.id, num: m ? m[1] : (cruda.match(/\d+/) || [''])[0],
+    nombre: m ? 'Ruta ' + m[1] : (cruda || 'Ruta sin especificar'),
+    km: a.km, depto: (a.departamento || '').trim(), inicio: a.inicio, fin: a.fin,
+    detalle: [tipo, a.tipocorteotro, a.observaciones].map(s => (s || '').trim()).filter(Boolean).join('. ') || 'Motivo no detallado',
+    lat: ok ? g.y : null, lng: ok ? g.x : null
+  };
+}
+
+async function cargar() {
+  if (cargando) return;
+  cargando = true;
+  $('recargar').setAttribute('aria-busy', 'true');
+  try {
+    cortes = await consultar({ where: 'vigente = 1' });
+    const primera = !ultima;
+    ultima = Date.now();
+    $('aviso').hidden = true;
+    pintarDeptos();
+    pintar(primera);
+    cargarReabiertas();
+  } catch (e) {
+    console.error(e);
+    $('aviso').textContent = ultima
+      ? `No se pudo actualizar. Lo que ves es de las ${fecha(ultima)} y puede haber cambiado.`
+      : 'No se pudieron obtener los datos. Esto no significa que no haya cortes. Probá de nuevo o consultá al 911.';
+    $('aviso').hidden = false;
+    if (!ultima) $('estado').textContent = 'Sin datos';
+  } finally {
+    cargando = false;
+    $('recargar').removeAttribute('aria-busy');
+  }
+}
+
+async function cargarReabiertas() {
+  try {
+    const r = (await consultar({ where: 'vigente = 0 AND fin IS NOT NULL', orderByFields: 'fin DESC', resultRecordCount: 30 }))
+      .filter(c => Date.now() - c.fin < 72 * 36e5);
+    $('reab').replaceChildren(...r.map(c => el('li', '', `${lugar(c)}, ${c.depto}. Reabierta el ${fecha(c.fin, { day: 'numeric', month: 'numeric' })}`)));
+    $('cajaReab').hidden = !r.length;
+  } catch (e) { console.error(e); $('cajaReab').hidden = true; }
+}
+
+/* ---------- vista ---------- */
+const lugar = c => c.nombre + (c.km != null ? ', km ' + c.km : '');
+function distancia(c) {
+  if (!yo || c.lat == null) return Infinity;
+  const r = Math.PI / 180, h = Math.sin((c.lat - yo.lat) * r / 2) ** 2
+    + Math.cos(yo.lat * r) * Math.cos(c.lat * r) * Math.sin((c.lng - yo.lng) * r / 2) ** 2;
+  return 12742 * Math.asin(Math.sqrt(h));
+}
+function visibles() {
+  const t = plano($('buscar').value).trim(), d = $('depto').value;
+  const n = t.match(/^(?:ruta\s*)?(\d+)$/);
+  return cortes
+    .filter(c => (!d || c.depto === d) && (!t || (n ? c.num === n[1] : plano([lugar(c), c.depto, c.detalle].join(' ')).includes(t))))
+    .sort((a, b) => yo ? (distancia(a) - distancia(b) || 0) : b.inicio - a.inicio);
+}
+function pintarDeptos() {
+  const s = $('depto'), antes = s.value, n = {};
+  cortes.forEach(c => { if (c.depto) n[c.depto] = (n[c.depto] || 0) + 1; });
+  if (antes && !n[antes]) n[antes] = 0; // conservar el filtro aunque ya no tenga cortes
+  s.replaceChildren(new Option('Todo el país', ''), ...Object.keys(n).sort((a, b) => a.localeCompare(b, 'es')).map(k => new Option(`${k} (${n[k]})`, k)));
+  s.value = antes;
+}
+function pintar(encuadrar) {
+  if (!ultima) return;
+  const v = visibles(), n = cortes.length;
+  $('total').textContent = n;
+  $('titulo').textContent = n === 1 ? 'corte de ruta en Uruguay' : 'cortes de ruta en Uruguay';
+  $('estado').textContent = 'Consultado a las ' + fecha(ultima);
+  $('msg').textContent = !n ? 'No hay cortes informados en este momento.'
+    : !v.length ? 'Ningún corte informado coincide con tu búsqueda.'
+    : v.length < n ? `Mostrando ${v.length} de ${n} cortes.` : '';
+  $('lista').replaceChildren(...v.map(tarjeta));
+  pintarMapa(v, encuadrar);
+}
+function tarjeta(c) {
+  const li = el('li', c.id === elegido ? 'sel' : ''), txt = el('div'), acc = el('div', 'acc');
+  li.id = 'c' + c.id;
+  const esc = el('div', 'escudo', c.num || '!'); esc.setAttribute('aria-hidden', 'true');
+  const km = distancia(c);
+  txt.append(el('h2', '', lugar(c)),
+    el('p', 'det', [c.depto, c.detalle].filter(Boolean).join('. ')),
+    el('p', 'cuando', 'Desde el ' + fecha(c.inicio, { weekday: 'short', day: 'numeric', month: 'short' }) + (km < Infinity ? ` · a ${Math.round(km)} km en línea recta` : '')));
+  if (c.lat != null) {
+    if (mapa) {
+      const b = el('button', '', 'Ver mapa');
+      b.onclick = () => { elegir(c.id); mapa.setView([c.lat, c.lng], 12); $('mapa').scrollIntoView({ block: 'start' }); };
+      acc.append(b);
+    }
+    const g = el('a', '', 'Google Maps');
+    g.href = `https://www.google.com/maps/search/?api=1&query=${c.lat},${c.lng}`; g.target = '_blank'; g.rel = 'noopener';
+    acc.append(g);
+  } else acc.append(el('span', 'cuando', 'Sin ubicación en el mapa'));
+  const w = el('a', '', 'Compartir');
+  w.href = 'https://wa.me/?text=' + encodeURIComponent(`Corte en ${lugar(c)} (${c.depto}). ${c.detalle}. Consultado el ${fecha(ultima, { day: 'numeric', month: 'numeric' })}.`
+    + (c.lat != null ? ` https://www.google.com/maps/search/?api=1&query=${c.lat},${c.lng}` : ''));
+  w.target = '_blank'; w.rel = 'noopener'; w.setAttribute('aria-label', 'Compartir por WhatsApp');
+  acc.append(w);
+  li.append(esc, txt, acc);
+  return li;
+}
+
+/* ---------- mapa (si Leaflet no carga, la lista funciona igual) ---------- */
+let mapa = null, capa = null, puntoYo = null;
+const PAIS = [[-35, -58.45], [-30.1, -53.1]];
+if (window.L) {
+  mapa = L.map('mapa', { zoomSnap: .25 }).fitBounds(PAIS);
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 18, attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' }).addTo(mapa);
+  capa = L.layerGroup().addTo(mapa);
+} else $('mapa').hidden = true;
+
+function pintarMapa(v, encuadrar) {
+  if (!mapa) return;
+  capa.clearLayers();
+  const p = v.filter(c => c.lat != null);
+  p.forEach(c => L.marker([c.lat, c.lng], {
+    title: lugar(c), alt: lugar(c), zIndexOffset: c.id === elegido ? 1000 : 0,
+    icon: L.divIcon({ className: 'pin' + (c.id === elegido ? ' sel' : ''), html: c.num || '!', iconSize: [36, 30] })
+  }).on('click', () => { elegir(c.id); $('c' + c.id)?.scrollIntoView({ block: 'center' }); }).addTo(capa));
+  if (encuadrar) {
+    const filtrado = $('buscar').value.trim() || $('depto').value;
+    if (filtrado && p.length) mapa.fitBounds(p.map(c => [c.lat, c.lng]), { padding: [40, 40], maxZoom: 11 });
+    else mapa.fitBounds(PAIS);
+  }
+}
+function elegir(id) { elegido = id; pintar(false); }
+
+/* ---------- eventos ---------- */
+$('recargar').onclick = cargar;
+$('buscar').oninput = $('depto').onchange = () => pintar(true);
+$('cerca').onclick = () => {
+  const b = $('cerca');
+  const fin = () => { b.setAttribute('aria-pressed', String(!!yo)); pintar(false); };
+  if (yo) { yo = null; puntoYo?.remove(); b.textContent = 'Ordenar por cercanía a mí'; return fin(); }
+  if (!navigator.geolocation) { b.textContent = 'Tu navegador no permite ubicarte'; return; }
+  b.textContent = 'Buscando tu ubicación…';
+  navigator.geolocation.getCurrentPosition(p => {
+    yo = { lat: p.coords.latitude, lng: p.coords.longitude };
+    b.textContent = 'Ordenado por cercanía. Tocá para quitar';
+    if (mapa) { puntoYo?.remove(); puntoYo = L.circleMarker(yo, { radius: 8, color: '#fff', weight: 3, fillColor: '#0b57a4', fillOpacity: 1 }).addTo(mapa); }
+    fin();
+  }, () => { b.textContent = 'No se pudo obtener tu ubicación. Reintentar'; }, { timeout: 15000, maximumAge: 60000 });
+};
+setInterval(() => { if (!document.hidden) cargar(); }, CADA);
+document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - ultima > 60e3) cargar(); });
+cargar();
+}
+</script>
+</body>
+</html>
